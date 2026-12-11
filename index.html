@@ -162,9 +162,9 @@ function fill(){if(me){$("uName").value=me.name;$("uPhone").value=me.phone}}
 function register(){show("📱 ይመዝገቡ",`<input id="rn" placeholder="ሙሉ ስም" value="${esc(me?.name)}"><input id="rp" type="tel" placeholder="ስልክ ቁጥር 09..." value="${esc(me?.phone)}"><button class="btn gold" onclick="doReg()">መዝግብ</button>`)}
 function doReg(){const n=$("rn").value.trim(),p=$("rp").value.trim();if(n.length<2||p.replace(/\D/g,"").length<9)return alert("ስምና ትክክለኛ ስልክ ያስገቡ");saveMe(n,p);$("mod").classList.remove("open")}
 async function check(){
-  for(const h of hist.filter(x=>x.status==="pending")){
+  for(const h of hist.filter(x=>x.status!=="approved")){
     try{const r=await api("/rest/v1/rpc/order_status",{method:"POST",body:JSON.stringify({oid:h.id})});
-      if(r!=="pending"){h.status=r||"rejected";keep();await load()}
+      const n=r||"rejected";if(n!==h.status){h.status=n;keep();await load()}
     }catch(e){}
   }
 }
@@ -204,6 +204,11 @@ async function exportCsv(){
     a.download="latiew-customers.csv";a.click();
   }catch(e){alert("አልተሳካም፦ "+e.message)}
 }
+function restore(id){if(confirm("ክፍያውን አረጋግጠዋል? ቁጥሩ ይመዘገባል።"))restoreNow(id)}
+async function restoreNow(id){
+  if(await run("/rest/v1/orders?id=eq."+id,{method:"PATCH",body:JSON.stringify({status:"pending"})}))
+    await run("/rest/v1/rpc/approve_order",{method:"POST",body:JSON.stringify({oid:id})});
+}
 function reject(id){if(confirm("ጥያቄው ይሰረዝ?"))run("/rest/v1/orders?id=eq."+id,{method:"PATCH",body:JSON.stringify({status:"rejected"})})}
 function tapLogo(){if(++taps>=5){taps=0;admin()}}
 function admin(){
@@ -211,6 +216,7 @@ function admin(){
   const wait=orders.filter(o=>o.status==="pending"),ok=orders.filter(o=>o.status==="approved");
   show("🔐 Admin",`<div class="row"><button class="btn gold" onclick="load().then(admin)">🔄 አድስ</button><button class="btn" onclick="logout()">ውጣ</button></div>
   <p class="c">⏳ የሚጠብቁ <b>${wait.length}</b> • ✅ የተመዘገቡ <b>${ok.length}</b> • 💰 የተሸጠ <b>${draws.reduce((a,d)=>a+d.booked.length*d.price,0)}</b> ብር</p>
+  <details><summary>❌ የተሰረዙ (መመለስ ይቻላል)</summary>${orders.filter(o=>o.status==="rejected").map(o=>`<div class="panel"><b>${esc(o.name)}</b> • ${esc(o.phone)}<div class="mut">${esc((draws.find(d=>d.id===o.draw_id)||{}).title_am)} | ቁጥር ${esc(o.numbers.join(", "))}</div><button class="btn gold" onclick="restore('${o.id}')">🔄 እንደገና አረጋግጥ</button></div>`).join("")||'<p class="mut">የለም</p>'}</details>
   <h2>⏳ አዲስ ጥያቄዎች</h2>${wait.map(card).join("")||'<p class="mut">የለም</p>'}
   <details><summary>✅ የተመዘገቡ (መልእክት ለመላክ)</summary>${ok.map(card).join("")}</details>
   <button class="btn gold" onclick="exportCsv()">⬇️ የደንበኞች ዝርዝር አውርድ</button>
