@@ -37,7 +37,7 @@ input,select,textarea{width:100%;padding:10px;margin:5px 0;border-radius:11px;bo
   <div class="row"><button class="btn" onclick="install()">📲 Install</button><button class="btn" onclick="openQr()">QR</button><button class="btn" id="langBtn" onclick="toggleLang()">English</button></div>
 </header>
 <main>
-  <section class="panel hero"><img class="logo" src="logo.png" alt="Latiew"><br><span class="badge">✨ TikTok Live Draw</span><h1 data-t="h1"></h1><p data-t="intro"></p><br><button class="btn gold" onclick="install()">📲 Install</button> <button class="btn" onclick="openQr()">QR Code</button></section>
+  <section class="panel hero"><img class="logo" src="logo.png" alt="Latiew"><br><span class="badge">✨ TikTok Live Draw</span><h1 data-t="h1"></h1><p data-t="intro"></p><br><button class="btn gold" onclick="install()">📲 Install</button> <button class="btn" onclick="openQr()">QR Code</button> <button class="btn" onclick="rules()">📋 የጨዋታ ደንብ</button></section>
   <section class="panel c" id="mine" style="display:none"></section>
   <section class="panel">
     <h2 data-t="s1"></h2>
@@ -187,6 +187,23 @@ function card(o){
   <div class="row">${o.status==="pending"?`<button class="btn gold" onclick="run('/rest/v1/rpc/approve_order',{method:'POST',body:JSON.stringify({oid:'${o.id}'})})">✅ መዝግብ</button><button class="btn" onclick="reject('${o.id}')">❌ ሰርዝ</button>`
   :`<a class="btn gold" href="https://wa.me/${intl(o.phone)}?text=${e}">💬 WhatsApp</a><a class="btn" href="sms:+${intl(o.phone)}?body=${e}">✉️ SMS</a><button class="btn" data-m="${esc(m)}" onclick="copy(this.dataset.m)">📋 ቅዳ</button>`}</div></div>`;
 }
+const RULES=`1. ዕድሜ 18 እና ከዚያ በላይ ብቻ ይሳተፋል።
+2. ቁጥር የሚያዘው ክፍያ ተረጋግጦ አድሚን ሲመዘግብ ብቻ ነው።
+3. ያልተረጋገጠ ጥያቄ ከ3 ሰዓት በኋላ ቁጥሩ ይለቀቃል።
+4. እጣው በተገለጸው ቀን በTikTok Live ይወጣል።
+5. እጣው ከተሰረዘ የተከፈለው ገንዘብ ይመለሳል።
+6. አሸናፊው ስልኩ ተረጋግጦ ሽልማቱን ይቀበላል።`;
+function rules(){show("📋 የጨዋታ ደንብ",`<p style="white-space:pre-line">${esc(cfg.rules||RULES)}</p>`)}
+async function exportCsv(){
+  try{
+    const all=await api("/rest/v1/orders?order=created_at.desc&limit=1000");
+    const cell=v=>{let x=String(v??"");if(/^[=+\-@]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"'};
+    const rows=[["ቀን","እጣ","ስም","ስልክ","ቁጥሮች","ሁኔታ","ማስታወሻ"],...all.map(o=>[o.created_at.slice(0,10),(draws.find(d=>d.id===o.draw_id)||{}).title_am,o.name,o.phone,o.numbers.join(" "),o.status,o.ref])];
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(cell).join(",")).join("\n")],{type:"text/csv"}));
+    a.download="latiew-customers.csv";a.click();
+  }catch(e){alert("አልተሳካም፦ "+e.message)}
+}
 function reject(id){if(confirm("ጥያቄው ይሰረዝ?"))run("/rest/v1/orders?id=eq."+id,{method:"PATCH",body:JSON.stringify({status:"rejected"})})}
 function tapLogo(){if(++taps>=5){taps=0;admin()}}
 function admin(){
@@ -196,13 +213,14 @@ function admin(){
   <p class="c">⏳ የሚጠብቁ <b>${wait.length}</b> • ✅ የተመዘገቡ <b>${ok.length}</b> • 💰 የተሸጠ <b>${draws.reduce((a,d)=>a+d.booked.length*d.price,0)}</b> ብር</p>
   <h2>⏳ አዲስ ጥያቄዎች</h2>${wait.map(card).join("")||'<p class="mut">የለም</p>'}
   <details><summary>✅ የተመዘገቡ (መልእክት ለመላክ)</summary>${ok.map(card).join("")}</details>
+  <button class="btn gold" onclick="exportCsv()">⬇️ የደንበኞች ዝርዝር አውርድ</button>
   <h2>🎲 እጣዎች</h2>
   ${draws.map(d=>{let h="";for(let i=1;i<=d.max_num;i++)h+=`<button class="num ${d.booked.includes(i)?"bk":""}" onclick="book('${esc(d.id)}',${i})">${i}</button>`;
    return `<div class="panel"><b>${esc(d.title_am)}</b><div class="grid">${h}</div><label class="mut">📅 የእጣ ቀን</label><input type="date" value="${esc(d.draw_date)}" onchange="patch('${esc(d.id)}',{draw_date:this.value})"><input id="w_${esc(d.id)}" type="number" placeholder="አሸናፊ ቁጥር" value="${esc(d.winner)}"><div class="row"><button class="btn gold" onclick="win('${esc(d.id)}')">🏆 ዝጋ</button><button class="btn" onclick="patch('${esc(d.id)}',{status:'active',winner:''})">🔄 ክፈት</button><button class="btn" onclick="del('${esc(d.id)}')">🗑 አጥፋ</button></div></div>`}).join("")}
   <h2>+ አዲስ እጣ</h2><input id="am" placeholder="ስም (አማርኛ)"><input id="en" placeholder="Title (English)">
   <select id="ty"><option value="item">🎁 ዕቃ</option><option value="cash">💵 ገንዘብ</option></select>
   <input id="pr" type="number" placeholder="የአንድ ቁጥር ዋጋ"><input id="mx" type="number" placeholder="የቁጥር ብዛት (1–500)"><input type="file" accept="image/*" onchange="photo(this.files[0])"><label class="mut">እጣ የሚወጣበት ቀን</label><input id="dt" type="date"><textarea id="ds" placeholder="መግለጫ"></textarea><button class="btn gold" onclick="create()">ፍጠር</button>
-  <h2>⚙️ ቅንብር</h2><input id="c_tb" value="${esc(cfg.tb)}" placeholder="Telebirr"><input id="c_tg" value="${esc(cfg.tg)}" placeholder="Telegram (ያለ @)"><input id="c_wa" value="${esc(cfg.wa)}" placeholder="WhatsApp 251..."><input id="np" type="password" placeholder="አዲስ password (አማራጭ)"><button class="btn gold" onclick="saveCfg()">አስቀምጥ</button>`);
+  <h2>⚙️ ቅንብር</h2><input id="c_tb" value="${esc(cfg.tb)}" placeholder="Telebirr"><input id="c_tg" value="${esc(cfg.tg)}" placeholder="Telegram (ያለ @)"><input id="c_wa" value="${esc(cfg.wa)}" placeholder="WhatsApp 251..."><input id="np" type="password" placeholder="አዲስ password (አማራጭ)"><label class="mut">📋 የጨዋታ ደንብ</label><textarea id="c_rules" rows="8">${esc(cfg.rules||RULES)}</textarea><button class="btn gold" onclick="saveCfg()">አስቀምጥ</button>`);
 }
 async function login(){
   try{token=(await api("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email:ADMIN,password:$("pw").value})})).access_token;
@@ -225,7 +243,7 @@ async function create(){
   if(await run("/rest/v1/draws",{method:"POST",body:JSON.stringify(b)}))img="";
 }
 async function saveCfg(){
-  const b={id:1,tb:$("c_tb").value.trim(),tg:$("c_tg").value.trim().replace("@",""),wa:$("c_wa").value.replace(/\D/g,"")},p=$("np").value;
+  const b={id:1,tb:$("c_tb").value.trim(),tg:$("c_tg").value.trim().replace("@",""),wa:$("c_wa").value.replace(/\D/g,""),rules:$("c_rules").value.trim()},p=$("np").value;
   if(p&&!await run("/auth/v1/user",{method:"PUT",body:JSON.stringify({password:p})}))return;
   if(await run("/rest/v1/settings?on_conflict=id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates"},body:JSON.stringify(b)}))alert("✅ ተቀምጧል");
 }
