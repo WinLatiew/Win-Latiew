@@ -343,14 +343,24 @@ const RULES=`1. ዕድሜ 18 እና ከዚያ በላይ ብቻ ይሳተፋል�
 5. እጣው ከተሰረዘ የተከፈለው ገንዘብ ይመለሳል።
 6. አሸናፊው ስልኩ ተረጋግጦ ሽልማቱን ይቀበላል።`;
 function rules(){show("📋 የጨዋታ ደንብ",`<p style="white-space:pre-line">${esc(cfg.rules||RULES)}</p>`)}
-async function exportCsv(){
+function stat(k){
+  const nm=d=>esc(d.label||d.title_am),of=(d,st)=>orders.filter(o=>o.draw_id===d.id&&o.status===st);
+  let tot=0;
+  const rows=draws.map(d=>{
+    if(k==="sales"){const v=d.booked.length*d.price;tot+=v;return `<div class="panel"><b>${nm(d)}</b><div>💰 ${v} ብር</div><div class="mut">${d.booked.length} ቁጥር × ${d.price} ብር</div></div>`}
+    const st=k==="pending"?"pending":"approved",o=of(d,st),t=o.reduce((a,x)=>a+x.numbers.length,0);tot+=o.length;
+    return `<div class="panel"><b>${nm(d)}</b><div>${o.length} ተጫዋች</div><div class="mut">${t} ቁጥር</div></div>`}).join("")||'<p class="mut">የለም</p>';
+  show(k==="sales"?"💰 ሽያጭ በየእጣው":k==="pending"?"⏳ የሚጠብቁ በየእጣው":"✅ የተመዘገቡ በየእጣው",rows+`<h3 class="c">ድምር፦ ${tot}${k==="sales"?" ብር":""}</h3><button class="btn" onclick="admin()">ተመለስ</button>`);
+}
+async function exportCsv(id){
   try{
     const all=await api("/rest/v1/orders?select=id,draw_id,numbers,name,phone,ref,status,created_at&order=created_at.desc&limit=1000");
     const cell=v=>{let x=String(v??"");if(/^[=+\-@]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"'};
-    const rows=[["ቀን","እጣ","ስም","ስልክ","ቁጥሮች","ሁኔታ","ማስታወሻ"],...all.map(o=>[o.created_at.slice(0,10),(draws.find(d=>d.id===o.draw_id)||{}).title_am,o.name,o.phone,o.numbers.join(" "),o.status,o.ref])];
+    const list=id?all.filter(o=>o.draw_id===id):all,dd=draws.find(d=>d.id===id)||{};
+    const rows=[["ቀን","እጣ","ስም","ስልክ","ቁጥሮች","ብር","ሁኔታ","ማስታወሻ"],...list.map(o=>{const x=draws.find(d=>d.id===o.draw_id)||{};return [o.created_at.slice(0,10),x.label||x.title_am,o.name,o.phone,o.numbers.join(" "),o.numbers.length*(x.price||0),o.status,o.ref]})];
     const a=document.createElement("a");
     a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(cell).join(",")).join("\n")],{type:"text/csv"}));
-    a.download="latiew-customers.csv";a.click();
+    a.download=id?"latiew-"+String(dd.label||dd.title_am||id).replace(/[^\w\u1200-\u137F]+/g,"_")+".csv":"latiew-customers.csv";a.click();
   }catch(e){alert("አልተሳካም፦ "+e.message)}
 }
 function restore(id){if(confirm("ክፍያውን አረጋግጠዋል? ቁጥሩ ይመዘገባል።"))restoreNow(id)}
@@ -372,7 +382,7 @@ function admin(){
       return acc("g"+k+id,`🎁 ${esc(d.label||d.title_am)} (${a.length})`,a.map(o=>{const t=new Date(o.created_at),ds=t.toLocaleDateString("en-CA",{timeZone:TZ}),hd=ds!==day?(day=ds,`<h4 class="mut">📅 ${ec(ds)} (${ds})</h4>`):"";return hd+`<div class="mut">🕐 ${t.toLocaleTimeString("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit"})}</div>`+card(o)}).join(""))}).join("")||none};
   const bn=acc("ban",`🖼 የማስታወቂያ ቦርድ (${banners.length})`,banners.map(b=>`<div class="row">${b.kind==="video"?"🎬 ቪዲዮ":`<img src="${esc(b.url)}" style="width:90px;aspect-ratio:16/9;object-fit:cover;border-radius:8px">`}<button class="btn" onclick="delBanner('${esc(b.id)}')">🗑</button></div>`).join("")+`<label class="mut">➕ ፎቶ (እስከ 5)</label><input type="file" accept="image/*" onchange="addBanner(this,'image')"><label class="mut">🎬 ቪዲዮ (እስከ 2 ደቂቃ፣ 50MB)</label><input type="file" accept="video/*" onchange="addBanner(this,'video')">`);
   show("🔐 Admin",`<div class="row"><button class="btn gold" onclick="load().then(admin)">🔄 አድስ</button><button class="btn" onclick="logout()">ውጣ</button></div>
-  <div class="stats"><div><b>${wait.length}</b>የሚጠብቁ</div><div><b>${ok.length}</b>የተመዘገቡ</div><div><b>${draws.reduce((a,d)=>a+d.booked.length*d.price,0)}</b>ሽያጭ (ብር)</div></div>
+  <div class="stats"><div onclick="stat('pending')"><b>${wait.length}</b>የሚጠብቁ ▾</div><div onclick="stat('approved')"><b>${ok.length}</b>የተመዘገቡ ▾</div><div onclick="stat('sales')"><b>${draws.reduce((a,d)=>a+d.booked.length*d.price,0)}</b>ሽያጭ (ብር) ▾</div></div>
   ${acc("req",`⏳ አዲስ ጥያቄዎች (${wait.length})`,grp(wait,"p"))}
   ${acc("ok",`✅ የተመዘገቡ (${ok.length})`,grp(ok,"a"))}
   ${acc("no",`❌ የተሰረዙ (${no.length})`,no.map(o=>`<div class="panel"><b>${esc(o.name)}</b> • ${esc(o.phone)}<div class="mut">${esc((draws.find(d=>d.id===o.draw_id)||{}).title_am)} | ቁጥር ${esc(o.numbers.join(", "))}</div><button class="btn gold" onclick="restore('${o.id}')">🔄 እንደገና አረጋግጥ</button></div>`).join("")||none)}
@@ -380,7 +390,7 @@ function admin(){
   ${bn}
   ${acc("new","➕ አዲስ እጣ",drawFields({})+`<button class="btn gold" onclick="create()">ፍጠር</button>`)}
   ${acc("cfg","⚙️ ቅንብር እና ደንብ",`<input id="c_tb" value="${esc(cfg.tb)}" placeholder="Telebirr"><input id="c_tg" value="${esc(cfg.tg)}" placeholder="Telegram (ያለ @)"><input id="c_wa" value="${esc(cfg.wa)}" placeholder="WhatsApp 251..."><input id="np" type="password" placeholder="አዲስ password (አማራጭ)"><label class="mut">📋 የጨዋታ ደንብ</label><textarea id="c_rules" rows="8">${esc(cfg.rules||RULES)}</textarea><button class="btn gold" onclick="saveCfg()">አስቀምጥ</button>`)}
-  ${acc("csv","⬇️ የደንበኞች ዝርዝር",`<button class="btn gold" onclick="exportCsv()">CSV አውርድ</button>`)}`);
+  ${acc("csv","⬇️ የደንበኞች ዝርዝር",`${draws.map(d=>`<button class="btn gold" style="width:100%;margin:4px 0" onclick="exportCsv('${esc(d.id)}')">⬇️ ${esc(d.label||d.title_am)} (${orders.filter(o=>o.draw_id===d.id).length})</button>`).join("")}<button class="btn" style="width:100%;margin:4px 0" onclick="exportCsv()">⬇️ ሁሉም እጣዎች በአንድ ፋይል</button>`)}`);
 }
 async function login(){
   try{token=(await api("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email:ADMIN,password:$("pw").value})})).access_token;
