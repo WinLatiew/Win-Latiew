@@ -157,6 +157,7 @@ const cardHtml=d=>{
   <div class="bar"><i style="width:${Math.round(100*d.booked.length/d.max_num)}%"></i></div><div class="row"><h3>${d.price} ${T[lang].birr}</h3><span class="mut">1–${d.max_num} • ${T[lang].free}: ${d.max_num-d.booked.length}</span></div></div></div>`};
 function render(){
   const t=T[lang];
+  $("mine").before($("board"),$("form"));
   document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t[e.dataset.t]);
   document.querySelectorAll("[data-p]").forEach(e=>e.placeholder=t[e.dataset.p]);
   $("langBtn").textContent=lang==="am"?"English":"አማርኛ";
