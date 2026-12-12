@@ -283,7 +283,7 @@ async function send(){
   $("sendBtn").disabled=true;
   try{
     await api("/rest/v1/orders",{method:"POST",body:JSON.stringify(o)});
-    const h={phone,id:o.id,draw_id:g.id,name,title:g.title_am,numbers:sel,total:sel.length*g.price,status:"pending"};
+    const h={at:new Date().toISOString(),phone,id:o.id,draw_id:g.id,name,title:g.title_am,numbers:sel,total:sel.length*g.price,status:"pending"};
     hist.unshift(h);keep();saveMe(name,phone);
     sel=[];holdEnd=0;proofImg="";$("uShot").value="";$("shotPrev").hidden=true;await load();
     show("⏳ ጥያቄዎ ተልኳል",`<p class="c">እባክዎ <b>አድሚን እስኪመዘግብዎ ትንሽ ይጠብቁ</b>።<br>አሁን የክፍያ ስክሪንሾቱን ይላኩ፦</p>${proof(h.id)}`);
@@ -294,17 +294,25 @@ function proof(id){
   const h=hist.find(x=>x.id===id),m=encodeURIComponent(`👑 ላጤው\n🎁 ${h.title}\n🔢 ${h.numbers.join(", ")}\n💰 ${h.total} ብር\n👤 ${h.name}\n📸 የክፍያ ስክሪንሾት አያይዛለሁ`);
   return `<div class="row"><a class="btn gold" href="https://t.me/${esc(cfg.tg)}?text=${m}">✈️ Telegram</a><a class="btn gold" href="https://wa.me/${esc(cfg.wa)}?text=${m}">💬 WhatsApp</a></div>`;
 }
+function clearHist(){
+  if(!confirm("ታሪክዎ ከዚህ ስልክ ብቻ ይጸዳል። ምዝገባዎ በአድሚን ማህደር ውስጥ ይቀራል። ይቀጥል?"))return;
+  const mineIds=new Set(mineList().map(h=>h.id));hist=hist.filter(h=>!mineIds.has(h.id));keep();
+  localStorage.removeItem("lt_my");my=null;mine();
+}
+const dts=iso=>{const t=new Date(iso),ds=t.toLocaleDateString("en-CA",{timeZone:TZ});return ec(ds)+" • "+t.toLocaleTimeString("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit"})};
 function mine(){
   const b=$("mine");b.style.display="";
   const head=`<button class="btn" style="width:100%" onclick="mineOpen=!mineOpen;mine()">📜 ${lang==="am"?"የእኔ እጣዎች":"My tickets"} (${mineList().length}) ${mineOpen?"▴":"▾"}</button>`;
   if(!mineOpen){b.innerHTML=head;return}
-  b.innerHTML=head+`<p class="mut">${me?"👤 "+esc(me.name)+" • "+esc(me.phone):""}</p><button class="btn" onclick="register()">${me?"✏️ መረጃ ቀይር":"📱 ይመዝገቡ"}</button>`+mineList().map(h=>{
+  b.innerHTML=head+`<p class="mut">${me?"👤 "+esc(me.name)+" • "+esc(me.phone):""}</p><div class="row"><button class="btn" onclick="register()">${me?"✏️ መረጃ ቀይር":"📱 ይመዝገቡ"}</button>${mineList().length?'<button class="btn" onclick="clearHist()">🗑 ታሪኬን አጽዳ</button>':""}</div>`+mineList().map(h=>{
     const d=draws.find(x=>x.id===h.draw_id||(!h.draw_id&&x.title_am===h.title));
     let c="",t="⏳ አድሚን እስኪመዘግብ ይጠብቁ",x=proof(h.id);
+    const mine=h.numbers.map(String),ws=d?wins(d).map(String):[];
+    const gs=!d?"":d.status==="done"?"🏁 ጨዋታው ተጠናቋል":d.status==="closed"?"🔒 ጨዋታው ተዘግቷል፤ እጣው እየተጠበቀ ነው":"🟢 ጨዋታው አልተጠናቀቀም";
     if(h.status==="rejected"){c="r";t="❌ ምዝገባው አልተረጋገጠም"}
     if(h.status==="approved"){x="";t="✅ ተመዝግበዋል — 🍀 መልካም ዕድል!";
-      if(d&&d.status==="done"){const w=h.numbers.map(String).includes(String(d.winner));c=w?"g":"r";t=w?"🎉 አሸንፈዋል! አድሚኑ ያነጋግርዎታል":`😔 አላሸነፉም (አሸናፊ ቁጥር ${esc(d.winner)})`}}
-    return `<div class="t ${c}"><b>${esc(h.title)}</b><div>🔢 የዕድል ቁጥር፦ <b>${esc(h.numbers.join(", "))}</b></div>${d&&d.draw_date?`<div class="mut">📅 ${when(d.draw_date)}</div>`:""}<p>${t}</p>${x}</div>`}).join("");
+      if(d&&d.status==="done"){const k=ws.findIndex(w=>mine.includes(w));c=k>=0?"g":"r";t=k>=0?`🎉 አሸንፈዋል! ${k+1}ኛ ደረጃ (ቁጥር ${esc(ws[k])}) — አድሚኑ ያነጋግርዎታል`:`😔 አላሸነፉም (አሸናፊ ቁጥር ${ws.map(esc).join(", ")})`}}
+    return `<div class="t ${c}"><span class="lbl">${esc(d?(d.label||d.title_am):h.title)}</span><br><b>${esc(h.title)}</b><div>🔢 የዕድል ቁጥር፦ <b>${esc(h.numbers.join(", "))}</b></div>${h.at?`<div class="mut">🕐 የተመዘገቡት፦ ${dts(h.at)}</div>`:""}${d&&d.draw_date?`<div class="mut">📅 እጣው፦ ${when(d.draw_date)}${d.draw_time?" • "+esc(d.draw_time):""}</div>`:""}${gs?`<div class="mut">${gs}</div>`:""}<p>${t}</p>${x}</div>`}).join("");
 }
 function saveMe(name,phone){me={name,phone};sessionStorage.setItem("lt_me",JSON.stringify(me));fill();mine()}
 function fill(){if(me){$("uName").value=me.name;$("uPhone").value=me.phone}}
@@ -333,7 +341,7 @@ const intl=p=>{let d=p.replace(/\D/g,"");return d[0]==="0"?"251"+d.slice(1):d.le
 function card(o){
   const d=draws.find(x=>x.id===o.draw_id)||{},m=`👑 ላጤው\nሰላም ${o.name}! ተመዝግበዋል ✅\n🎁 ${d.title_am}\n🔢 የዕድል ቁጥር፦ ${o.numbers.join(", ")}\n🍀 መልካም ዕድል!`,e=encodeURIComponent(m);
   return `<div class="panel"><b>${esc(o.name)}</b> • <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><div class="mut">${esc(d.title_am)} | ቁጥር ${esc(o.numbers.join(", "))} | ${o.numbers.length*d.price} ብር ${esc(o.ref)}</div>${o.has_proof?`<button class="btn" onclick="viewProof('${o.id}',this)">📸 ስክሪንሾት</button>`:""}
-  <div class="row">${o.status==="pending"?`<button class="btn gold" onclick="run('/rest/v1/rpc/approve_order',{method:'POST',body:JSON.stringify({oid:'${o.id}'})})">✅ መዝግብ</button><button class="btn" onclick="reject('${o.id}')">❌ ሰርዝ</button>`
+  <div class="row"><button class="btn" onclick="delOrder('${o.id}')">🗑 አጥፋ</button>${o.status==="pending"?`<button class="btn gold" onclick="run('/rest/v1/rpc/approve_order',{method:'POST',body:JSON.stringify({oid:'${o.id}'})})">✅ መዝግብ</button><button class="btn" onclick="reject('${o.id}')">❌ ሰርዝ</button>`
   :`<a class="btn gold" href="https://wa.me/${intl(o.phone)}?text=${e}">💬 WhatsApp</a><a class="btn" href="sms:+${intl(o.phone)}?body=${e}">✉️ SMS</a><button class="btn" data-m="${esc(m)}" onclick="copy(this.dataset.m)">📋 ቅዳ</button>`}</div></div>`;
 }
 const RULES=`1. ዕድሜ 18 እና ከዚያ በላይ ብቻ ይሳተፋል።
@@ -385,7 +393,7 @@ function admin(){
   <div class="stats"><div onclick="stat('pending')"><b>${wait.length}</b>የሚጠብቁ ▾</div><div onclick="stat('approved')"><b>${ok.length}</b>የተመዘገቡ ▾</div><div onclick="stat('sales')"><b>${draws.reduce((a,d)=>a+d.booked.length*d.price,0)}</b>ሽያጭ (ብር) ▾</div></div>
   ${acc("req",`⏳ አዲስ ጥያቄዎች (${wait.length})`,grp(wait,"p"))}
   ${acc("ok",`✅ የተመዘገቡ (${ok.length})`,grp(ok,"a"))}
-  ${acc("no",`❌ የተሰረዙ (${no.length})`,no.map(o=>`<div class="panel"><b>${esc(o.name)}</b> • ${esc(o.phone)}<div class="mut">${esc((draws.find(d=>d.id===o.draw_id)||{}).title_am)} | ቁጥር ${esc(o.numbers.join(", "))}</div><button class="btn gold" onclick="restore('${o.id}')">🔄 እንደገና አረጋግጥ</button></div>`).join("")||none)}
+  ${acc("no",`❌ የተሰረዙ (${no.length})`,no.map(o=>`<div class="panel"><b>${esc(o.name)}</b> • ${esc(o.phone)}<div class="mut">${esc((draws.find(d=>d.id===o.draw_id)||{}).title_am)} | ቁጥር ${esc(o.numbers.join(", "))}</div><button class="btn gold" onclick="restore('${o.id}')">🔄 እንደገና አረጋግጥ</button> <button class="btn" onclick="delOrder('${o.id}')">🗑 አጥፋ</button></div>`).join("")||none)}
   ${acc("games",`🎲 እጣዎች (${draws.length})`,draws.map(draw).join("")||none)}
   ${bn}
   ${acc("new","➕ አዲስ እጣ",drawFields({})+`<button class="btn gold" onclick="create()">ፍጠር</button>`)}
@@ -405,7 +413,14 @@ async function run(path,opt){
 const patch=(id,b)=>run("/rest/v1/draws?id=eq."+id,{method:"PATCH",body:JSON.stringify(b)});
 function book(id,i){const b=draws.find(d=>d.id===id).booked;patch(id,{booked:b.includes(i)?b.filter(n=>n!==i):[...b,i]})}
 
-function del(id){if(confirm("ይጥፋ?"))run("/rest/v1/draws?id=eq."+id,{method:"DELETE"})}
+function del(id){const d=draws.find(x=>x.id===id),n=orders.filter(o=>o.draw_id===id).length;if(confirm(`"${d.label||d.title_am}" እጣ ይጥፋ?\n${n} ተመዝጋቢዎችም ከአድሚን ማህደር ይጠፋሉ። ይህ አይመለስም።`))run("/rest/v1/draws?id=eq."+id,{method:"DELETE"})}
+async function delOrder(id){
+  const o=orders.find(x=>x.id===id);if(!o||!confirm(`"${o.name}" ከአድሚን ማህደር ይጥፋ? ይህ አይመለስም።`))return;
+  const d=draws.find(x=>x.id===o.draw_id);
+  if(o.status==="approved"&&d&&confirm("የያዛቸው ቁጥሮች ("+o.numbers.join(", ")+") ለሌሎች ይለቀቁ?"))
+    try{await api("/rest/v1/draws?id=eq."+d.id,{method:"PATCH",body:JSON.stringify({booked:d.booked.filter(n=>!o.numbers.includes(n))})})}catch(e){return alert(e.message)}
+  run("/rest/v1/orders?id=eq."+id,{method:"DELETE"});
+}
 function photo(f){if(!f)return;const i=new Image();i.onload=()=>{const c=document.createElement("canvas"),s=Math.min(1,720/i.width);c.width=i.width*s;c.height=i.height*s;c.getContext("2d").drawImage(i,0,0,c.width,c.height);img=c.toDataURL("image/jpeg",.75)};i.src=URL.createObjectURL(f)}
 async function create(){
   const b=collect();b.id="g"+Date.now();b.image_url=img;
