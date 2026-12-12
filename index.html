@@ -221,6 +221,7 @@ function pick(id){
   const d=draws.find(x=>x.id===id);
   if(d.status==="done")return resultModal(d);
   if(d.status==="closed"||d.booked.length>=d.max_num)return closedModal(d);
+  if(!me)return register();
   if(cur===id&&opened)opened=false;else{if(cur!==id){sel=[];holdEnd=0}cur=id;opened=true}render();
 }
 const ec=v=>new Intl.DateTimeFormat("am-ET-u-ca-ethiopic",{year:"numeric",month:"long",day:"numeric"}).format(new Date(v+"T12:00"));
@@ -260,6 +261,7 @@ function saveDraw(id){
 function toggleLang(){lang=lang==="am"?"en":"am";render()}
 function toast(m){document.querySelector(".toast")?.remove();const d=document.createElement("div");d.className="toast";d.textContent=m;document.body.append(d);setTimeout(()=>d.remove(),2500)}
 function num(i){
+  if(!me)return register();
   if(!isOpen())return toast("⏰ ቁጥር መምረጥ የሚቻለው "+HOURS);
   if(game().booked.includes(i))return toast(`❌ ቁጥር ${i} ተይዟል፤ ሌላ ይምረጡ`);
   if(pend.some(p=>p.draw_id===cur&&p.n===i))return toast(`⏳ ቁጥር ${i} ማረጋገጫ እየጠበቀ ነው፤ ሌላ ይምረጡ`);
@@ -272,6 +274,7 @@ function show(title,html){$("mTitle").textContent=title;$("mBody").innerHTML=htm
 function zoom(id){const d=draws.find(x=>x.id===id);show(d.title_am,`<img src="${esc(d.image_url)}" style="width:100%">`)}
 function openQr(){const u=location.href.split("?")[0];show("QR Code",`<img style="width:220px;background:#fff;padding:10px" src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(u)}"><br><button class="btn gold" onclick="copy(location.href.split('?')[0])">🔗 ሊንኩን ቅዳ</button>`)}
 async function send(){
+  if(!me)return register();
   const g=game(),name=$("uName").value.trim(),phone=$("uPhone").value.trim(),ref=$("uRef").value.trim();
   if(!g||g.status==="done"||!sel.length||name.length<2||phone.replace(/\D/g,"").length<9)return alert(T[lang].need);
   if(!isOpen())return alert("⏰ ምዝገባ የሚቻለው "+HOURS);
@@ -305,7 +308,7 @@ function mine(){
 }
 function saveMe(name,phone){me={name,phone};sessionStorage.setItem("lt_me",JSON.stringify(me));fill();mine()}
 function fill(){if(me){$("uName").value=me.name;$("uPhone").value=me.phone}}
-function register(){show("📱 ይመዝገቡ",`<input id="rn" placeholder="ሙሉ ስም" value="${esc(me?.name)}"><input id="rp" type="tel" placeholder="ስልክ ቁጥር 09..." value="${esc(me?.phone)}"><button class="btn gold" onclick="doReg()">መዝግብ</button>`)}
+function register(){show("📱 ይግቡ / ይመዝገቡ",`<p class="c">🔐 ለመጫወት መጀመሪያ ስምና ስልክ ቁጥርዎን ያስገቡ።</p><input id="rn" placeholder="ሙሉ ስም" value="${esc(me?.name)}"><input id="rp" type="tel" placeholder="ስልክ ቁጥር 09..." value="${esc(me?.phone)}"><button class="btn gold" onclick="doReg()">መዝግብ</button>`)}
 function doReg(){const n=$("rn").value.trim(),p=$("rp").value.trim();if(n.length<2||p.replace(/\D/g,"").length<9)return alert("ስምና ትክክለኛ ስልክ ያስገቡ");saveMe(n,p);$("mod").classList.remove("open")}
 async function check(){
   for(const h of hist.filter(x=>x.status!=="approved")){
