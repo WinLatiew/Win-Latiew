@@ -4,6 +4,7 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1a0830">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="logo.png">
+<meta property="og:type" content="website"><meta property="og:title" content="ላጤው — Latiew | Prize & Lucky Draw"><meta property="og:description" content="የገንዘብ እና የዕቃ ሽልማት እጣ። ቁጥር ይምረጡ፣ ዕድልዎን ይሞክሩ! 🍀"><meta property="og:image" content="https://winlatiew.github.io/Win-Latiew/logo.png"><meta property="og:url" content="https://winlatiew.github.io/Win-Latiew/"><meta name="twitter:card" content="summary"><meta name="description" content="ላጤው — የገንዘብ እና የዕቃ ሽልማት እጣ">
 <title>ላጤው — Latiew | Prize & Lucky Draw</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;700;900&family=Plus+Jakarta+Sans:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
@@ -57,6 +58,7 @@ body{background:radial-gradient(circle at 50% 0,#6a1bb0,#2c0661 40%,#14022f) fix
 .hero2{aspect-ratio:16/9;padding:0;overflow:hidden;position:relative}.hero2 .sl{position:absolute;inset:0;width:100%;height:100%;border-radius:0;object-fit:cover;opacity:0;transition:opacity .6s}.hero2 .sl.on{opacity:1}.hero2 .lg{position:absolute;inset:0;margin:auto;width:40%;max-width:160px}.dots{position:absolute;bottom:8px;left:0;right:0;text-align:center}.dots i{display:inline-block;width:8px;height:8px;margin:0 3px;border-radius:50%;background:#fff5}.dots i.on{background:var(--gold)}
 .fr{position:relative;aspect-ratio:16/9;background:#0c0120}.fr img{width:100%;height:100%;object-fit:contain}.stb{position:absolute;top:8px;right:8px;background:#000b;border:1px solid var(--gold);border-radius:999px;padding:3px 10px;font-size:.78rem;font-weight:800}.lbl{display:inline-block;background:var(--gold);color:#250050;border-radius:8px;padding:1px 10px;font-weight:900;font-size:.8rem}.pz{font-size:.85rem;margin:4px 0}.cdn{color:#ffd23f;font-weight:800;font-size:.85rem}
 .payn{border:1px dashed var(--gold);border-radius:14px;padding:10px;text-align:center;margin-bottom:8px}.hold{text-align:center;font-weight:800;color:#ffd23f}.shot,.v16{width:100%;aspect-ratio:16/9;object-fit:contain;background:#000;border-radius:12px;margin-top:6px}
+.xdel{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#0006;color:#fff;font-size:1rem}
 </style>
 </head>
 <body>
@@ -114,6 +116,7 @@ const norm=p=>String(p||"").replace(/\D/g,"").slice(-9),mineList=()=>me?hist.fil
 if(my&&!hist.some(h=>h.id===my.id))hist.unshift(my);
 hist.forEach(h=>h.phone??=old?.phone);
 const keep=()=>localStorage.setItem("lt_hist",JSON.stringify(hist));
+if(my){keep();localStorage.removeItem("lt_my")}
 let cfg={tb:"0983474897",tg:"latiew",wa:"251983474897"};
 let token=sessionStorage.getItem("lt_tok")||"";
 const $=id=>document.getElementById(id);
@@ -133,7 +136,7 @@ async function load(){
     draws=await api("/rest/v1/draws?select=*&order=created_at.desc");
     pend=await api("/rest/v1/rpc/pending_numbers",{method:"POST",body:"{}"});
     banners=await api("/rest/v1/banners?select=*&order=pos.asc");
-    orders=token?await api("/rest/v1/orders?select=id,draw_id,numbers,name,phone,ref,status,created_at,has_proof&order=created_at.desc&limit=300"):[];
+    orders=token?await api("/rest/v1/orders?select=id,draw_id,numbers,name,phone,ref,status,created_at,has_proof,refunded&order=created_at.desc&limit=300"):[];
     const s=await api("/rest/v1/settings?id=eq.1");if(s[0])cfg=s[0];
     if(!game())cur=(draws.find(d=>d.status==="active")||draws[0]||{}).id||"";
     render();
@@ -146,7 +149,7 @@ const target=d=>d.draw_date&&d.draw_date!=="soldout"?new Date(d.draw_date+"T"+(d
 const wins=d=>d.winners&&d.winners.length?d.winners:d.winner?[d.winner]:[];
 const MEDAL=["🥇","🥈","🥉","4️⃣","5️⃣"];
 const cardHtml=d=>{
-  const full=d.booked.length>=d.max_num,st=d.status==="done"?"🏁 ተጠናቋል":d.status==="closed"?"🔒 ተዘግቷል":full?"🎟 ተሽጧል":"";
+  const full=d.booked.length>=d.max_num,st=d.status==="cancelled"?"❌ ተሰርዟል":d.status==="done"?"🏁 ተጠናቋል":d.status==="closed"?"🔒 ተዘግቷል":full?"🎟 ተሽጧል":"";
   const pz=(d.prizes&&d.prizes.length?d.prizes:[d.title_am]).map((p,i)=>`<div>${MEDAL[i]} ${i+1}ኛ፦ ${esc(p)}</div>`).join("");
   return `<div data-id="${esc(d.id)}" class="card ${opened&&d.id===cur?"on":""}" onclick="pick('${esc(d.id)}')">
   <div class="fr"><img ${d.image_url?"":'class="ph" '}src="${esc(d.image_url||"logo.png")}" alt="">${st?`<span class="stb">${st}</span>`:""}</div>
@@ -165,7 +168,7 @@ function render(){
   $("top").innerHTML=`📱 Telebirr: <a href="tel:${esc(cfg.tb)}">${esc(cfg.tb)}</a> • ✈️ <a href="https://t.me/${esc(cfg.tg)}">@${esc(cfg.tg)}</a>`;
   $("tb").textContent=$("payNum").textContent=cfg.tb;
   $("chips").innerHTML=KINDS.map(([k,l])=>`<button class="chip ${kind===k?"on":""}" onclick="kind='${k}';render()">${l}</button>`).join("");
-  const list=draws.filter(d=>(filter==="all"||(filter==="active"?d.status!=="done":d.status===filter))&&(kind==="all"||d.kind===kind));
+  const list=draws.filter(d=>(filter==="all"||(filter==="active"?d.status!=="done"&&d.status!=="cancelled":d.status===filter))&&(kind==="all"||d.kind===kind));
   $("cards").innerHTML=list.map(cardHtml).join("")||`<p class="mut">${t.none}</p>`;
   const g=game(),el=[...$("cards").children].find(c=>c.dataset&&c.dataset.id===cur),vis=!!(opened&&g&&el&&g.status==="active");
   $("board").style.display=$("form").style.display=vis?"":"none";
@@ -207,7 +210,7 @@ function tick(){
   document.querySelectorAll(".cdn").forEach(e=>{
     const d=draws.find(x=>x.id===e.dataset.id);if(!d||d.status==="done"){e.textContent="";return}
     const tg=target(d);
-    if(tg&&tg>Date.now()){const x=Math.floor((tg-Date.now())/1000);e.textContent=`⏱ ${Math.floor(x/86400)}ቀ ${Math.floor(x/3600)%24}ሰ ${Math.floor(x/60)%60}ደ ${x%60}ሰከ`}
+    if(tg&&tg>Date.now()){const x=Math.floor((tg-Date.now())/1000);e.textContent=(U=>`⏱ ${Math.floor(x/86400)}${U[0]} ${Math.floor(x/3600)%24}${U[1]} ${Math.floor(x/60)%60}${U[2]} ${x%60}${U[3]}`)(lang==="en"?["d","h","m","s"]:["ቀ","ሰ","ደ","ሰከ"])}
     else e.textContent=d.draw_date==="soldout"?`🎟 ተሽጦ ሲያልቅ ይወጣል (${d.booked.length}/${d.max_num})`:"";
   });
 }
@@ -219,12 +222,13 @@ function pickShot(f){
 }
 function pick(id){
   const d=draws.find(x=>x.id===id);
+  if(d.status==="cancelled")return show("❌ እጣው ተሰርዟል",`<p class="c">ይህ እጣ ተሰርዟል። የከፈሉ ከሆነ <b>ገንዘብዎ ይመለሳል</b>፤ አድሚኑን ያነጋግሩ።</p><p class="c"><a class="btn gold" href="https://t.me/${esc(cfg.tg)}">✈️ Telegram</a></p>`);
   if(d.status==="done")return resultModal(d);
   if(d.status==="closed"||d.booked.length>=d.max_num)return closedModal(d);
   if(!me)return register();
   if(cur===id&&opened)opened=false;else{if(cur!==id){sel=[];holdEnd=0}cur=id;opened=true}render();
 }
-const ec=v=>new Intl.DateTimeFormat("am-ET-u-ca-ethiopic",{year:"numeric",month:"long",day:"numeric"}).format(new Date(v+"T12:00"));
+const ec=v=>new Intl.DateTimeFormat(lang==="en"?"en-US-u-ca-ethiopic":"am-ET-u-ca-ethiopic",{year:"numeric",month:"long",day:"numeric"}).format(new Date(v+"T12:00")).replace(/ ?ERA\d/,"");
 const when=v=>v==="soldout"?"ትኬቱ ተሽጦ እንዳለቀ":esc(ec(v));
 setInterval(tick,1000);
 async function refresh(){await load();await check();toast("✅ ታድሷል")}
@@ -258,7 +262,17 @@ function saveDraw(id){
   if(img)b.image_url=img;
   patch(id,b);img="";
 }
-function toggleLang(){lang=lang==="am"?"en":"am";render()}
+const EN=[["ከጠዋቱ 2:00 እስከ ምሽቱ 4:00 (ኢትዮጵያ ሰዓት)","from 8:00 AM to 10:00 PM (Ethiopia time)"],["ከጠዋቱ 2:00 እስከ ምሽቱ 4:00","2:00 AM to 4:00 PM Ethiopian time"],["ጨዋታው ተዘግቷል፤ ሌላ ጨዋታ ይጫወቱ።","This game is closed. Please play another game."],["እንዴት ይሳተፋሉ?","How to join?"],["QR / ሊንክ ይክፈቱ","Open the QR / link"],["ስምና ስልክ ያስገቡ","Enter name and phone"],["ከፍለው ቁጥር ይያዙ","Pay and reserve your number"],["የመጨረሻ እጣ","Latest draw"],["እስካሁን የለም","None yet"],["ግልጽ እጣ","Fair draw"],["አጓጊ ሽልማት","Great prizes"],["አሸናፊ ይሁኑ","Be a winner"],["ድጋፍ","Support"],["የጨዋታ ደንብ","Game rules"],["የእኔ እጣዎች","My tickets"],["መረጃ ቀይር","Edit info"],["ይግቡ / ይመዝገቡ","Log in / Register"],["ለመጫወት መጀመሪያ ስምና ስልክ ቁጥርዎን ያስገቡ።","To play, first enter your name and phone."],["ሙሉ ስም","Full name"],["ስልክ ቁጥር","Phone number"],["መዝግብ","Continue"],["ይመዝገቡ","Register"],["በቴሌብር ወደዚህ ቁጥር ይላኩ","Send payment by Telebirr to this number"],["የክፍያ ስክሪንሾት (ከጋለሪ ይምረጡ)","Payment screenshot (pick from gallery)"],["ለመጨረስ ቀሪ ጊዜ፦","Time left to finish:"],["የመሞከሪያ ሰዓት፦","Open hours:"],["ቁጥር መምረጥ የሚቻለው","You can pick numbers"],["ተዘግቷል","Closed"],["ተሽጧል","Sold out"],["ተጠናቋል","Finished"],["ተሰርዟል","Cancelled"],["እጣ የሚወጣበት፦","Draw date:"],["እጣው የሚወጣው፦","Draw date:"],["ትኬቱ ተሽጦ እንዳለቀ ይውጣ","Drawn when sold out"],["ተሽጦ ሲያልቅ ይወጣል","Drawn when sold out"],["ትኬቱ ተሽጦ እንዳለቀ","when sold out"],["በTikTok Live ይከታተሉ","Watch on TikTok Live"],["ቁጥር","number"],["የዕድል number፦","Lucky number:"],["የዕድል ቁጥር፦","Lucky number:"],["የተመዘገቡት፦","Registered:"],["እጣው፦","Draw:"],["ጨዋታው ተጠናቋል","Game finished"],["ጨዋታው አልተጠናቀቀም","Game is still open"],["ጨዋታው ተዘግቷል፤ እጣው እየተጠበቀ ነው","Game closed; waiting for the draw"],["ምዝገባው አልተረጋገጠም","Registration not confirmed"],["አድሚን እስኪመዘግብ ይጠብቁ","Wait until the admin confirms"],["ተመዝግበዋል","You are registered"],["መልካም ዕድል!","Good luck!"],["አሸንፈዋል!","You won!"],["አላሸነፉም","You did not win"],["አሸናፊ ቁጥር","Winning number"],["አሸናፊ፦","Winner:"],["ውጤት","Result"],["እጣው ተሰርዟል","Draw cancelled"],["ገንዘብዎ ይመለሳል","your money will be refunded"],["አድሚኑን ያነጋግሩ","contact the admin"],["አድሚኑ ያነጋግርዎታል","the admin will contact you"],["ጊዜው አልቋል፤ እንደገና ይምረጡ","Time is up; please pick again"],["ተይዟል፤ ሌላ ይምረጡ","is taken; pick another"],["ማረጋገጫ እየጠበቀ ነው፤ ሌላ ይምረጡ","is awaiting confirmation; pick another"],["ሽልማት","Prize"],["ገንዘብ","Cash"],["ዕቃ","Item"],["ቅዳ","Copy"],["ደረጃ","place"],["ቴሌብር","Telebirr"],["ብር","ETB"],["የፈጣን","Fast"],["ፈጣን","Fast"],["ሳምንታዊ","Weekly"],["ወርሀዊ","Monthly"],["ሁሉም እጣ","All draws"],["፦",":"],["፤",";"],["1ኛ","1st"],["2ኛ","2nd"],["3ኛ","3rd"],["4ኛ","4th"],["5ኛ","5th"]].sort((a,b)=>b[0].length-a[0].length);
+const AMH=/[\u1200-\u137F]/,trS=x=>{if(lang!=="en")return x;let r=x;for(const[a,b]of EN)r=r.split(a).join(b);return r};
+function trNode(n){
+  if(n.nodeType===3){if(n.__o===undefined){if(lang!=="en"||!AMH.test(n.nodeValue))return;n.__o=n.nodeValue}const v=lang==="en"?trS(n.__o):n.__o;if(n.nodeValue!==v)n.nodeValue=v;return}
+  if(n.nodeType!==1||(token&&n.closest&&n.closest("#mod")))return;
+  if(n.hasAttribute&&n.hasAttribute("placeholder")){if(n.__p===undefined){if(lang!=="en"||!AMH.test(n.placeholder))return;n.__p=n.placeholder}n.placeholder=lang==="en"?trS(n.__p):n.__p}
+  n.childNodes.forEach(trNode);
+}
+const _al=window.alert.bind(window);window.alert=m=>_al(trS(String(m)));
+new MutationObserver(ms=>ms.forEach(m=>{m.addedNodes.forEach(trNode);if(m.type==="characterData")trNode(m.target)})).observe(document.body,{childList:true,subtree:true,characterData:true});
+function toggleLang(){lang=lang==="am"?"en":"am";render();trNode(document.body)}
 function toast(m){document.querySelector(".toast")?.remove();const d=document.createElement("div");d.className="toast";d.textContent=m;document.body.append(d);setTimeout(()=>d.remove(),2500)}
 function num(i){
   if(!me)return register();
@@ -287,7 +301,7 @@ async function send(){
     hist.unshift(h);keep();saveMe(name,phone);
     sel=[];holdEnd=0;proofImg="";$("uShot").value="";$("shotPrev").hidden=true;await load();
     show("⏳ ጥያቄዎ ተልኳል",`<p class="c">እባክዎ <b>አድሚን እስኪመዘግብዎ ትንሽ ይጠብቁ</b>።<br>አሁን የክፍያ ስክሪንሾቱን ይላኩ፦</p>${proof(h.id)}`);
-  }catch(e){alert("አልተላከም፦ "+e.message)}
+  }catch(e){{const m=String(e.message).match(/"message":"([^"]+)"/);alert("አልተላከም፦ "+(m?m[1]:e.message))}}
   $("sendBtn").disabled=false;
 }
 function proof(id){
@@ -300,11 +314,15 @@ function clearHist(){
   localStorage.removeItem("lt_my");my=null;mine();
 }
 const dts=iso=>{const t=new Date(iso),ds=t.toLocaleDateString("en-CA",{timeZone:TZ});return ec(ds)+" • "+t.toLocaleTimeString("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit"})};
+function delTicket(id){
+  if(!confirm("ይህ ትኬት ከታሪክዎ ይጥፋ? (ከአድሚን መዝገብ አይጠፋም)"))return;
+  hist=hist.filter(h=>h.id!==id);keep();mine();home();
+}
 function mine(){
   const b=$("mine");b.style.display="";
   const head=`<button class="btn" style="width:100%" onclick="mineOpen=!mineOpen;mine()">📜 ${lang==="am"?"የእኔ እጣዎች":"My tickets"} (${mineList().length}) ${mineOpen?"▴":"▾"}</button>`;
   if(!mineOpen){b.innerHTML=head;return}
-  b.innerHTML=head+`<p class="mut">${me?"👤 "+esc(me.name)+" • "+esc(me.phone):""}</p><div class="row"><button class="btn" onclick="register()">${me?"✏️ መረጃ ቀይር":"📱 ይመዝገቡ"}</button>${mineList().length?'<button class="btn" onclick="clearHist()">🗑 ታሪኬን አጽዳ</button>':""}</div>`+mineList().map(h=>{
+  b.innerHTML=head+`<p class="mut">${me?"👤 "+esc(me.name)+" • "+esc(me.phone):""}</p><div class="row"><button class="btn" onclick="register()">${me?"✏️ መረጃ ቀይር":"📱 ይመዝገቡ"}</button></div>`+mineList().map(h=>{
     const d=draws.find(x=>x.id===h.draw_id||(!h.draw_id&&x.title_am===h.title));
     let c="",t="⏳ አድሚን እስኪመዘግብ ይጠብቁ",x=proof(h.id);
     const mine=h.numbers.map(String),ws=d?wins(d).map(String):[];
@@ -312,7 +330,8 @@ function mine(){
     if(h.status==="rejected"){c="r";t="❌ ምዝገባው አልተረጋገጠም"}
     if(h.status==="approved"){x="";t="✅ ተመዝግበዋል — 🍀 መልካም ዕድል!";
       if(d&&d.status==="done"){const k=ws.findIndex(w=>mine.includes(w));c=k>=0?"g":"r";t=k>=0?`🎉 አሸንፈዋል! ${k+1}ኛ ደረጃ (ቁጥር ${esc(ws[k])}) — አድሚኑ ያነጋግርዎታል`:`😔 አላሸነፉም (አሸናፊ ቁጥር ${ws.map(esc).join(", ")})`}}
-    return `<div class="t ${c}"><span class="lbl">${esc(d?(d.label||d.title_am):h.title)}</span><br><b>${esc(h.title)}</b><div>🔢 የዕድል ቁጥር፦ <b>${esc(h.numbers.join(", "))}</b></div>${h.at?`<div class="mut">🕐 የተመዘገቡት፦ ${dts(h.at)}</div>`:""}${d&&d.draw_date?`<div class="mut">📅 እጣው፦ ${when(d.draw_date)}${d.draw_time?" • "+esc(d.draw_time):""}</div>`:""}${gs?`<div class="mut">${gs}</div>`:""}<p>${t}</p>${x}</div>`}).join("");
+    if(d&&d.status==="cancelled"&&h.status==="approved"){c="r";t="❌ እጣው ተሰርዟል — ገንዘብዎ ይመለሳል፤ አድሚኑን ያነጋግሩ"}
+    return `<div class="t ${c}" style="position:relative"><button class="xdel" onclick="delTicket('${esc(h.id)}')" aria-label="አጥፋ">✕</button><span class="lbl">${esc(d?(d.label||d.title_am):h.title)}</span><br><b>${esc(h.title)}</b><div>🔢 የዕድል ቁጥር፦ <b>${esc(h.numbers.join(", "))}</b></div>${h.at?`<div class="mut">🕐 የተመዘገቡት፦ ${dts(h.at)}</div>`:""}${d&&d.draw_date?`<div class="mut">📅 እጣው፦ ${when(d.draw_date)}${d.draw_time?" • "+esc(d.draw_time):""}</div>`:""}${gs?`<div class="mut">${gs}</div>`:""}<p>${t}</p>${x}</div>`}).join("");
 }
 function saveMe(name,phone){me={name,phone};sessionStorage.setItem("lt_me",JSON.stringify(me));fill();mine()}
 function fill(){if(me){$("uName").value=me.name;$("uPhone").value=me.phone}}
@@ -340,7 +359,7 @@ function ask(i){
 const intl=p=>{let d=p.replace(/\D/g,"");return d[0]==="0"?"251"+d.slice(1):d.length===9?"251"+d:d};
 function card(o){
   const d=draws.find(x=>x.id===o.draw_id)||{},m=`👑 ላጤው\nሰላም ${o.name}! ተመዝግበዋል ✅\n🎁 ${d.title_am}\n🔢 የዕድል ቁጥር፦ ${o.numbers.join(", ")}\n🍀 መልካም ዕድል!`,e=encodeURIComponent(m);
-  return `<div class="panel"><b>${esc(o.name)}</b> • <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><div class="mut">${esc(d.title_am)} | ቁጥር ${esc(o.numbers.join(", "))} | ${o.numbers.length*d.price} ብር ${esc(o.ref)}</div>${o.has_proof?`<button class="btn" onclick="viewProof('${o.id}',this)">📸 ስክሪንሾት</button>`:""}
+  return `<div class="panel"><b>${esc(o.name)}</b> • <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><div class="mut">${esc(d.title_am)} | ቁጥር ${esc(o.numbers.join(", "))} | ${o.numbers.length*d.price} ብር ${esc(o.ref)}${o.ref&&orders.filter(x=>String(x.ref).trim().toLowerCase()===o.ref.trim().toLowerCase()).length>1?' <b style="color:#ff6b6b">⚠️ ተደጋጋሚ ID</b>':""}</div>${o.has_proof?`<button class="btn" onclick="viewProof('${o.id}',this)">📸 ስክሪንሾት</button>`:""}
   <div class="row"><button class="btn" onclick="delOrder('${o.id}')">🗑 አጥፋ</button>${o.status==="pending"?`<button class="btn gold" onclick="run('/rest/v1/rpc/approve_order',{method:'POST',body:JSON.stringify({oid:'${o.id}'})})">✅ መዝግብ</button><button class="btn" onclick="reject('${o.id}')">❌ ሰርዝ</button>`
   :`<a class="btn gold" href="https://wa.me/${intl(o.phone)}?text=${e}">💬 WhatsApp</a><a class="btn" href="sms:+${intl(o.phone)}?body=${e}">✉️ SMS</a><button class="btn" data-m="${esc(m)}" onclick="copy(this.dataset.m)">📋 ቅዳ</button>`}</div></div>`;
 }
@@ -371,6 +390,8 @@ async function exportCsv(id){
     a.download=id?"latiew-"+String(dd.label||dd.title_am||id).replace(/[^\w\u1200-\u137F]+/g,"_")+".csv":"latiew-customers.csv";a.click();
   }catch(e){alert("አልተሳካም፦ "+e.message)}
 }
+function cancelDraw(id){if(confirm("እጣው ይሰረዝ? ለተመዘገቡ ሁሉ ገንዘብ መመለስ ዝርዝር ይፈጠራል። መመለስ አይቻልም።"))patch(id,{status:"cancelled"})}
+const refunded=id=>run("/rest/v1/orders?id=eq."+id,{method:"PATCH",body:JSON.stringify({refunded:true})});
 function restore(id){if(confirm("ክፍያውን አረጋግጠዋል? ቁጥሩ ይመዘገባል።"))restoreNow(id)}
 async function restoreNow(id){
   if(await run("/rest/v1/orders?id=eq."+id,{method:"PATCH",body:JSON.stringify({status:"pending"})}))
@@ -381,10 +402,10 @@ function tapLogo(){if(++taps>=5){taps=0;admin()}}
 function acc(key,title,body){return `<details class="acc" ${openSet.has(key)?"open":""} ontoggle="this.open?openSet.add('${key}'):openSet.delete('${key}')"><summary>${title}</summary>${body}</details>`}
 function admin(){
   if(!token)return show("🔐 Admin",`<input type="password" id="pw" placeholder="Password"><button class="btn" onclick="pw.type=pw.type==='password'?'text':'password'">👁 አሳይ/ደብቅ</button> <button class="btn gold" onclick="login()">ግባ</button>`);
-  const by=x=>orders.filter(o=>o.status===x),wait=by("pending"),ok=by("approved"),no=by("rejected"),none='<p class="mut">የለም</p>';
+  const refs=orders.filter(o=>o.status==="approved"&&(draws.find(d=>d.id===o.draw_id)||{}).status==="cancelled"),by=x=>orders.filter(o=>o.status===x),wait=by("pending"),ok=by("approved"),no=by("rejected"),none='<p class="mut">የለም</p>';
   const draw=d=>{let h="";for(let i=1;i<=d.max_num;i++)h+=`<button class="num ${d.booked.includes(i)?"bk":""}" onclick="book('${esc(d.id)}',${i})">${i}</button>`;const id=esc(d.id);
     const stt={active:"🟢",closed:"🔒",done:"🏁"}[d.status];
-    return acc("d"+id,`${stt} ${esc(d.label||d.title_am)}`,`<div class="row"><button class="btn gold" onclick="editDraw('${id}')">✏️ አስተካክል</button>${d.status==="active"?`<button class="btn" onclick="closeForm('${id}')">🔒 እጣ ዝጋ</button>`:""}${d.status!=="done"?`<button class="btn gold" onclick="announce('${id}')">🏆 አሸናፊ አስታውቅ</button>`:""}${d.status!=="active"?`<button class="btn" onclick="patch('${id}',{status:'active',winners:[],winner:''})">🔄 ክፈት</button>`:""}<button class="btn" onclick="del('${id}')">🗑 አጥፋ</button></div><p class="mut">${d.draw_date?"📅 "+when(d.draw_date)+" "+esc(d.draw_time):""}</p><div class="grid">${h}</div>`)};
+    return acc("d"+id,`${stt} ${esc(d.label||d.title_am)}`,`<div class="row"><button class="btn gold" onclick="editDraw('${id}')">✏️ አስተካክል</button>${d.status==="active"?`<button class="btn" onclick="closeForm('${id}')">🔒 እጣ ዝጋ</button>`:""}${d.status!=="done"?`<button class="btn gold" onclick="announce('${id}')">🏆 አሸናፊ አስታውቅ</button>`:""}${d.status!=="active"?`<button class="btn" onclick="patch('${id}',{status:'active',winners:[],winner:''})">🔄 ክፈት</button>`:""}${d.status!=="cancelled"?`<button class="btn" onclick="cancelDraw('${id}')">❌ እጣ ሰርዝ (ገንዘብ መልስ)</button>`:""}<button class="btn" onclick="del('${id}')">🗑 አጥፋ</button></div><p class="mut">${d.draw_date?"📅 "+when(d.draw_date)+" "+esc(d.draw_time):""}</p><div class="grid">${h}</div>`)};
   const grp=(l,k)=>{const m={};l.forEach(o=>(m[o.draw_id]=m[o.draw_id]||[]).push(o));
     return Object.entries(m).map(([id,a])=>{const d=draws.find(x=>x.id===id)||{};let day="";
       return acc("g"+k+id,`🎁 ${esc(d.label||d.title_am)} (${a.length})`,a.map(o=>{const t=new Date(o.created_at),ds=t.toLocaleDateString("en-CA",{timeZone:TZ}),hd=ds!==day?(day=ds,`<h4 class="mut">📅 ${ec(ds)} (${ds})</h4>`):"";return hd+`<div class="mut">🕐 ${t.toLocaleTimeString("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit"})}</div>`+card(o)}).join(""))}).join("")||none};
@@ -394,6 +415,7 @@ function admin(){
   ${acc("req",`⏳ አዲስ ጥያቄዎች (${wait.length})`,grp(wait,"p"))}
   ${acc("ok",`✅ የተመዘገቡ (${ok.length})`,grp(ok,"a"))}
   ${acc("no",`❌ የተሰረዙ (${no.length})`,no.map(o=>`<div class="panel"><b>${esc(o.name)}</b> • ${esc(o.phone)}<div class="mut">${esc((draws.find(d=>d.id===o.draw_id)||{}).title_am)} | ቁጥር ${esc(o.numbers.join(", "))}</div><button class="btn gold" onclick="restore('${o.id}')">🔄 እንደገና አረጋግጥ</button> <button class="btn" onclick="delOrder('${o.id}')">🗑 አጥፋ</button></div>`).join("")||none)}
+  ${acc("refund",`💸 ገንዘብ መመለሻ (${refs.filter(o=>!o.refunded).length})`,refs.map(o=>{const d=draws.find(x=>x.id===o.draw_id);return `<div class="panel"><b>${esc(o.name)}</b> • <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><div class="mut">${esc(d.label||d.title_am)} | ${o.numbers.length*d.price} ብር</div>${o.refunded?"<b>✅ ተመልሷል</b>":`<button class="btn gold" onclick="refunded('${o.id}')">✅ ተመልሷል</button>`}</div>`}).join("")||none)}
   ${acc("games",`🎲 እጣዎች (${draws.length})`,draws.map(draw).join("")||none)}
   ${bn}
   ${acc("new","➕ አዲስ እጣ",drawFields({})+`<button class="btn gold" onclick="create()">ፍጠር</button>`)}
